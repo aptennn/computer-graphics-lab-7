@@ -6,9 +6,7 @@
 
 namespace geometry {
 
-// Geometry subset of Wavefront OBJ: vertices and polygonal faces.
-// Texture coordinates, normals, groups and materials may be present on import;
-// the current Polyhedron stores only positions and vertex indices.
+// Лаба 9 — Егор — обмен OBJ: позиции, грани и их атрибуты vt/vn.
 Polyhedron readObj(std::istream& input);
 void writeObj(std::ostream& output, const Polyhedron& model);
 

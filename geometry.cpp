@@ -31,6 +31,32 @@ Point scaled(Point p, double factor) {
     return {p.x * factor, p.y * factor, p.z * factor};
 }
 
+// Лаба 9 — Егор — нормализация и матрица преобразования нормалей.
+Point unitNormal(Point n) {
+    const double length = std::hypot(n.x, n.y, n.z);
+    if (!std::isfinite(length) || length == 0.0) return {};
+    return {n.x / length, n.y / length, n.z / length};
+}
+
+Mat4 normalDirectionMatrix(const Mat4& matrix, double determinant) {
+    Mat4 result;
+    if (determinant == 0.0 || !std::isfinite(determinant)) return result;
+
+    // Столбцы матрицы кофакторов пропорциональны столбцам (A⁻¹)ᵀ.
+    // После нормализации важен только знак деления на det(A).
+    const Point x = matrix.transformVector({1, 0, 0});
+    const Point y = matrix.transformVector({0, 1, 0});
+    const Point z = matrix.transformVector({0, 0, 1});
+    const Point columns[]{cross(y, z), cross(z, x), cross(x, y)};
+    const double sign = determinant < 0.0 ? -1.0 : 1.0;
+    for (int i = 0; i < 3; ++i) {
+        result.m[0][i] = sign * columns[i].x;
+        result.m[1][i] = sign * columns[i].y;
+        result.m[2][i] = sign * columns[i].z;
+    }
+    return result;
+}
+
 // Егор: построение икосаэдра по схеме из лекции: два пятиугольника
 // на окружностях цилиндра, повернутые друг относительно друга на 36 градусов,
 // и по одной вершине над и под ними. Цилиндр — только вспомогательная схема.
@@ -233,9 +259,44 @@ Point faceNormal(const Polyhedron& polyhedron, const Polygon& face) {
         n.y += contribution.y;
         n.z += contribution.z;
     }
-    const double len = std::hypot(n.x, n.y, n.z);
-    if (!std::isfinite(len) || len == 0.0) return {};
-    return {n.x / len, n.y / len, n.z / len};
+    return unitNormal(n);
+}
+
+// Лаба 9 — Егор — сглаживание по смежным граням (лекция 11, слайды 58–59).
+void computeVertexNormals(Polyhedron& model, NormalMode mode, bool preserveExisting) {
+    std::vector<Point> faceNormals;
+    faceNormals.reserve(model.faces_.size());
+    std::vector<Point> smoothNormals;
+    if (mode == NormalMode::Smooth) smoothNormals.resize(model.vertices_.size());
+
+    for (const Polygon& face : model.faces_) {
+        const Point normal = faceNormal(model, face);
+        faceNormals.push_back(normal);
+        if (mode == NormalMode::Smooth) {
+            for (std::size_t index : face.vertexIndices) {
+                Point& sum = smoothNormals[index];
+                sum.x += normal.x;
+                sum.y += normal.y;
+                sum.z += normal.z;
+            }
+        }
+    }
+    for (Point& normal : smoothNormals) normal = unitNormal(normal);
+
+    for (std::size_t i = 0; i < model.faces_.size(); ++i) {
+        Polygon& face = model.faces_[i];
+        face.corners.resize(face.vertexIndices.size());
+        for (std::size_t j = 0; j < face.corners.size(); ++j) {
+            Point& normal = face.corners[j].normal;
+            if (preserveExisting && (normal.x != 0.0 || normal.y != 0.0 || normal.z != 0.0))
+                continue;
+            normal = faceNormals[i];
+            if (mode == NormalMode::Smooth) {
+                const Point smooth = smoothNormals[face.vertexIndices[j]];
+                if (smooth.x != 0.0 || smooth.y != 0.0 || smooth.z != 0.0) normal = smooth;
+            }
+        }
+    }
 }
 
 // Егор: проверка данных модели при создании многогранника.
@@ -252,6 +313,10 @@ Polyhedron::Polyhedron(std::vector<Point> vertices, std::vector<Polygon> faces)
     for (const Polygon& face : faces_) {
         if (face.vertexIndices.size() < 3) {
             throw std::invalid_argument("A face needs at least three vertices");
+        }
+        // Лаба 9 — Егор — проверка соответствия углов вершинам грани.
+        if (!face.corners.empty() && face.corners.size() != face.vertexIndices.size()) {
+            throw std::invalid_argument("Face corner count must match vertex index count");
         }
         std::unordered_set<std::size_t> uniqueIndices;
         for (std::size_t index : face.vertexIndices) {
@@ -326,9 +391,16 @@ void Polyhedron::applyMatrix(const Mat4& matrix) {
     for (Point& v : vertices_) {
         v = matrix.transformPoint(v);
     }
-    if (matrix.determinant3x3() < 0.0) {
-        for (Polygon& face : faces_) {
+    // Лаба 9 — Егор — преобразование нормалей и сохранение UV при отражении.
+    const double determinant = matrix.determinant3x3();
+    const Mat4 normalMatrix = normalDirectionMatrix(matrix, determinant);
+    for (Polygon& face : faces_) {
+        for (Corner& corner : face.corners) {
+            corner.normal = unitNormal(normalMatrix.transformVector(corner.normal));
+        }
+        if (determinant < 0.0) {
             std::reverse(face.vertexIndices.begin(), face.vertexIndices.end());
+            std::reverse(face.corners.begin(), face.corners.end());
         }
     }
 }

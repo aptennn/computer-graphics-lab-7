@@ -20,6 +20,8 @@ add_executable(computer_graphics6
         main.cpp
         geometry.cpp geometry.h
         obj_io.cpp obj_io.h
+        # Лаба 9 — Егор — вычисление освещения в вершинах.
+        lighting.cpp lighting.h
         surface.cpp surface.h
         wireframe_renderer.cpp wireframe_renderer.h
         wireframe_canvas.cpp wireframe_canvas.h
@@ -66,9 +68,17 @@ if(BUILD_TESTING)
     set_target_properties(lab8_zbuffer_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
     add_test(NAME lab8_zbuffer COMMAND lab8_zbuffer_test)
 
+    # Лаба 9 — Егор — проверки нормалей, OBJ и модели Ламберта.
+    add_executable(lab9_attributes_lambert_test
+            tests/attributes_lambert.cpp geometry.cpp mat4.cpp obj_io.cpp lighting.cpp)
+    target_include_directories(lab9_attributes_lambert_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(lab9_attributes_lambert_test PRIVATE Qt6::Gui)
+    set_target_properties(lab9_attributes_lambert_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+    add_test(NAME lab9_attributes_lambert COMMAND lab9_attributes_lambert_test)
+
     # Windows must be able to find the Qt DLLs when CTest launches the tests.
     if(WIN32)
-        set_tests_properties(lab6_window lab8_zbuffer PROPERTIES
+        set_tests_properties(lab6_window lab8_zbuffer lab9_attributes_lambert PROPERTIES
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
     endif()
 endif()
