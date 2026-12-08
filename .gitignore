@@ -5,7 +5,7 @@
 *.slo
 *.lo
 *.o
-*.obj
+# .obj is also the 3D model format used by this project.
 
 # Precompiled Headers
 *.gch
@@ -42,6 +42,16 @@
 build/
 Build/
 build-*/
+cmake-build-*/
+
+# Local IDE settings and CMake presets
+.idea/
+.vscode/
+CMakeUserPresets.json
+
+# OS metadata
+.DS_Store
+Thumbs.db
 
 # CMake generated files
 CMakeFiles/

@@ -1,7 +1,9 @@
-cmake_minimum_required(VERSION 4.2)
-project(computer_graphics7)
+cmake_minimum_required(VERSION 3.22)
+project(computer_graphics7 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
@@ -28,9 +30,9 @@ add_executable(computer_graphics6
         camera.h
         camera.cpp)
 target_link_libraries(computer_graphics6
-        Qt::Core
-        Qt::Gui
-        Qt::Widgets
+        PRIVATE Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
 )
 
 include(CTest)
@@ -63,4 +65,10 @@ if(BUILD_TESTING)
     target_link_libraries(lab8_zbuffer_test PRIVATE Qt6::Gui)
     set_target_properties(lab8_zbuffer_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
     add_test(NAME lab8_zbuffer COMMAND lab8_zbuffer_test)
+
+    # Windows must be able to find the Qt DLLs when CTest launches the tests.
+    if(WIN32)
+        set_tests_properties(lab6_window lab8_zbuffer PROPERTIES
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+    endif()
 endif()
