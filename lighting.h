@@ -17,4 +17,8 @@ namespace lighting {
 double lambertFactor(const geometry::Point& n, const geometry::Point& p, const Light& light);
 QRgb lambertColor(const geometry::Point& n, const geometry::Point& p, const Light& light, QRgb base);
 
+// Лилия: Туншейдинг: квантование N·L на toonLevels ступеней 
+QRgb toonColor(const geometry::Point& n, const geometry::Point& p,
+               const Light& light, QRgb base, int toonLevels);
+
 } // namespace lighting

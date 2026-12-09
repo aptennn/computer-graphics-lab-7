@@ -32,4 +32,23 @@ QRgb lambertColor(const geometry::Point& n, const geometry::Point& p, const Ligh
                  static_cast<int>(std::lround(qBlue(base) * intensity)), qAlpha(base));
 }
 
+//Лилия: туншейдинг
+QRgb toonColor(const geometry::Point& n, const geometry::Point& p,
+               const Light& light, QRgb base, int toonLevels) {
+    if (toonLevels < 1) toonLevels = 1;
+    const auto normal = normalized(n);
+    const auto direction = normalized({light.position.x - p.x,
+                                       light.position.y - p.y,
+                                       light.position.z - p.z});
+    double cosine = normal.x * direction.x + normal.y * direction.y + normal.z * direction.z;
+    cosine = std::clamp(cosine, 0.0, 1.0);
+    const int level = std::min(toonLevels - 1,
+                               static_cast<int>(std::floor(cosine * toonLevels)));
+    const double step = static_cast<double>(level) / static_cast<double>(toonLevels);
+    const double intensity = std::clamp(light.ambient + light.diffuse * step, 0.0, 1.0);
+    return qRgba(static_cast<int>(std::lround(qRed(base) * intensity)),
+                 static_cast<int>(std::lround(qGreen(base) * intensity)),
+                 static_cast<int>(std::lround(qBlue(base) * intensity)), qAlpha(base));
+}
+
 } // namespace lighting

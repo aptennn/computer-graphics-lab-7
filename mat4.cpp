@@ -141,4 +141,31 @@ double Mat4::determinant3x3() const {
          + m[0][2]*(m[1][0]*m[2][1] - m[1][1]*m[2][0]);
 }
 
+//Лилия: lab9
+Mat4 Mat4::normalMatrix() const {
+    const double a00 = m[0][0], a01 = m[0][1], a02 = m[0][2];
+    const double a10 = m[1][0], a11 = m[1][1], a12 = m[1][2];
+    const double a20 = m[2][0], a21 = m[2][1], a22 = m[2][2];
+
+    const double c00 =  (a11 * a22 - a12 * a21);
+    const double c01 = -(a10 * a22 - a12 * a20);
+    const double c02 =  (a10 * a21 - a11 * a20);
+    const double det = a00 * c00 + a01 * c01 + a02 * c02;
+
+    Mat4 r = Mat4::identity();
+    if (det == 0.0 || !std::isfinite(det)) return r;
+
+    const double invDet = 1.0 / det;
+    r.m[0][0] =  (a11 * a22 - a12 * a21) * invDet;
+    r.m[0][1] = -(a01 * a22 - a02 * a21) * invDet;
+    r.m[0][2] =  (a01 * a12 - a02 * a11) * invDet;
+    r.m[1][0] = -(a10 * a22 - a12 * a20) * invDet;
+    r.m[1][1] =  (a00 * a22 - a02 * a20) * invDet;
+    r.m[1][2] = -(a00 * a12 - a02 * a10) * invDet;
+    r.m[2][0] =  (a10 * a21 - a11 * a20) * invDet;
+    r.m[2][1] = -(a00 * a21 - a01 * a20) * invDet;
+    r.m[2][2] =  (a00 * a11 - a01 * a10) * invDet;
+    return r;
+}
+
 } // namespace geometry

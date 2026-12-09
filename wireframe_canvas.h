@@ -4,6 +4,7 @@
 
 #include "geometry.h"
 #include "projection.h"
+#include "zbuffer_renderer.h"
 #include <optional>
 #include <vector>
 
@@ -26,6 +27,10 @@ public:
                           const geometry::Point& a, const geometry::Point& b);
     void setCullBackfaces(bool enabled) { cullBackfaces_ = enabled; update(); }
     void setViewDirection(const geometry::Point& direction);
+    // Лилия: режим закраски и параметры.
+    void setShadingMode(geometry::ShadingMode mode) { shadingMode_ = mode; update(); }
+    void setToonLevels(int levels) { toonLevels_ = std::max(1, levels); update(); }
+    void setLight(const Light& light) { light_ = light; update(); }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -50,4 +55,7 @@ private:
     double orbitElevationRad_ = 0.0;
     bool cullBackfaces_ = false;
     std::optional<geometry::Mat4> axonometricView_;
+    geometry::ShadingMode shadingMode_ = geometry::ShadingMode::Flat;
+    int toonLevels_ = 4;
+    Light light_{};
 };

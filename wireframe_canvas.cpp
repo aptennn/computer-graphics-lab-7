@@ -171,12 +171,20 @@ void WireframeCanvas::paintEvent(QPaintEvent*) {
     painter.save();
     painter.setClipRect(viewport);
     if (filledMode_) {
-        std::vector<geometry::RasterObject> objects{{&model_, qRgb(66, 133, 194)}};
+        //Лилия: лабораторная 9
+         std::vector<geometry::RasterObject> objects{{&model_, qRgb(66, 133, 194)}};
         constexpr QRgb colors[] = {qRgb(220, 112, 70), qRgb(104, 165, 91), qRgb(157, 110, 178)};
         for (std::size_t i = 0; i < additionalModels_.size(); ++i)
             objects.push_back({&additionalModels_[i], colors[i % 3]});
+
+        geometry::RenderOptions opts;
+        opts.mode = shadingMode_;
+        opts.light = light_;
+        opts.toonLevels = toonLevels_;
+        opts.useVertexNormals = (shadingMode_ != geometry::ShadingMode::Flat);
+
         const QImage frame = geometry::ZBufferRenderer::render(
-            objects, view, size(), viewport.center(), scale, cullBackfaces_);
+            objects, view, size(), viewport.center(), scale, cullBackfaces_, opts);
         painter.drawImage(0, 0, frame);
     } else {
         painter.setPen(QPen(Qt::black, 1.5));

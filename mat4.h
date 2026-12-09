@@ -28,6 +28,9 @@ struct Mat4 {
     Point transformVector(const Point& v) const;  
 
     double determinant3x3() const; 
+
+    // Обратная транспонированная 3x3 (верхний левый блок), расширенная до 4x4.
+    Mat4 normalMatrix() const;
 };
 
 } // namespace geometry
