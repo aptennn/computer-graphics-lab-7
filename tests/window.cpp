@@ -11,10 +11,12 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSpinBox>
 #include <QTemporaryDir>
 #include <QFile>
 
 #include <iostream>
+#include <set>
 #include <stdexcept>
 
 namespace {
@@ -277,6 +279,44 @@ int main(int argc, char** argv) {
         overlapDemo->setChecked(false);
         renderMode->setCurrentIndex(0);
 
+        // Лаба 9 — Михаил — режимы закраски, свет, тун и текстура.
+        invoke(window, "rebuildModel");
+        auto* lightX = child<QDoubleSpinBox>(window, "lightX");
+        auto* toonLevels = child<QSpinBox>(window, "toonLevels");
+        auto* textureChoice = child<QComboBox>(window, "textureBox");
+
+        renderMode->setCurrentIndex(1);
+        const auto flatCube = modelImage(*canvas);
+        renderMode->setCurrentIndex(2);
+        const auto gouraud = modelImage(*canvas);
+        require(gouraud != flatCube, "Gouraud mode did not change the image");
+        lightX->setValue(lightX->value() + 5.0);
+        require(modelImage(*canvas) != gouraud, "Light position has no effect on Gouraud");
+        lightX->setValue(4.0);
+
+        renderMode->setCurrentIndex(3);
+        require(modelImage(*canvas) != flatCube, "Phong mode did not change the image");
+        renderMode->setCurrentIndex(4);
+        const auto toonFour = modelImage(*canvas);
+        toonLevels->setValue(2);
+        require(modelImage(*canvas) != toonFour, "Toon levels have no effect");
+        toonLevels->setValue(4);
+
+        renderMode->setCurrentIndex(5);
+        const auto textured = modelImage(*canvas);
+        require(textured != flatCube, "Texture mode did not change the image");
+        std::set<QRgb> textureColors;
+        for (int y = 0; y < textured.height(); ++y) {
+            for (int x = 0; x < textured.width(); ++x) {
+                textureColors.insert(textured.pixel(x, y));
+            }
+        }
+        require(textureColors.size() > 5, "Texture mode shows too few colors");
+        textureChoice->setCurrentIndex(1);
+        require(modelImage(*canvas) != textured, "Texture selection did not change the image");
+        textureChoice->setCurrentIndex(0);
+        renderMode->setCurrentIndex(0);
+
         auto* culling = child<QCheckBox>(window, "cullBackfaces");
         auto* viewY = child<QDoubleSpinBox>(window, "viewDirY");
         auto* azimuth = child<QDoubleSpinBox>(window, "orbitAzimuth");
@@ -331,6 +371,50 @@ int main(int argc, char** argv) {
             child<QDoubleSpinBox>(window, "lineBZ")->setValue(0);
             scroll->ensureWidgetVisible(button);
             render(window).save(screenshots + "/line-controls.png");
+        }
+
+        // Лаба 9 — Михаил — скриншоты текстуры и шейдинга для отчёта.
+        const QString lab9Shots = qEnvironmentVariable("LAB9_SCREENSHOT_DIR");
+        if (!lab9Shots.isEmpty()) {
+            QDir().mkpath(lab9Shots);
+            projection->setCurrentIndex(0);
+            guide->setCurrentIndex(0);
+            // Отсечение нелицевых граней во всех демонстрационных режимах.
+            culling->setChecked(true);
+            // Классический ракурс (1,1,1): видны три грани и разница освещения.
+            child<QDoubleSpinBox>(window, "viewDirX")->setValue(1);
+            child<QDoubleSpinBox>(window, "viewDirY")->setValue(1);
+            child<QDoubleSpinBox>(window, "viewDirZ")->setValue(1);
+            child<QPushButton>(window, "applyViewDirectionButton")->click();
+            const char* solidNames[] = {"tetrahedron", "cube", "octahedron"};
+
+            renderMode->setCurrentIndex(5);
+            for (int i = 0; i < 3; ++i) {
+                solid->setCurrentIndex(i);
+                invoke(window, "rebuildModel");
+                QApplication::processEvents();
+                render(window).save(lab9Shots + QString("/lab9-texture-%1.png").arg(solidNames[i]));
+            }
+
+            solid->setCurrentIndex(1);
+            invoke(window, "rebuildModel");
+            renderMode->setCurrentIndex(2);
+            render(window).save(lab9Shots + "/lab9-gouraud-cube.png");
+            renderMode->setCurrentIndex(3);
+            render(window).save(lab9Shots + "/lab9-phong-cube.png");
+            renderMode->setCurrentIndex(4);
+            render(window).save(lab9Shots + "/lab9-toon-cube.png");
+            renderMode->setCurrentIndex(5);
+            invoke(window, "applyTranslate");
+            render(window).save(lab9Shots + "/lab9-texture-translated.png");
+
+            // Перспектива: по наклонной грани видно, что UV не «плывут».
+            child<QDoubleSpinBox>(window, "cameraDistance")->setValue(6);
+            child<QDoubleSpinBox>(window, "orbitAzimuth")->setValue(35);
+            projection->setCurrentIndex(2); // перспектива с камерой-облётом
+            QApplication::processEvents();
+            render(window).save(lab9Shots + "/lab9-texture-perspective.png");
+            renderMode->setCurrentIndex(0);
         }
         std::cout << "30 model/projection/size combinations, projection switching, camera, "
                      "three center axes, rotation guides and orbit with culling and Z-buffer passed\n";

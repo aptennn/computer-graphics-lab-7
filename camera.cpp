@@ -12,7 +12,7 @@
 namespace geometry {
 namespace {
 
-Point crossProduct(const Point& a, const Point& b) {
+Point crossProduct(const Point& a, const Point& b) { // вектор, перпендикулярный двум другим (т.е. плоскости)
     return {
         a.y * b.z - a.z * b.y,
         a.z * b.x - a.x * b.z,
@@ -32,12 +32,12 @@ OrbitCamera::OrbitCamera(Point target, double radius,
         !std::isfinite(target.z) ||
         !std::isfinite(radius) || radius <= 0.0 ||
         !std::isfinite(azimuthRad) || !std::isfinite(elevationRad) ||
-        std::abs(elevationRad) >= std::numbers::pi / 2.0) {
+        std::abs(elevationRad) > std::numbers::pi / 2.0) {
         throw std::invalid_argument("Invalid orbit camera parameters");
     }
 }
 
-// Единичный вектор от цели к камере.
+// Единичный вектор от цели к камере. Вычисляет стрелку от цели к камере
 Point OrbitCamera::backwardAxis() const {
     const double horizontal = std::cos(elevationRad_);
     return {
@@ -47,7 +47,7 @@ Point OrbitCamera::backwardAxis() const {
     };
 }
 
-Point OrbitCamera::position() const {
+Point OrbitCamera::position() const { // Где камера? Идем вдоль стрелки back
     const Point back = backwardAxis();
     return {
         target_.x + radius_ * back.x,
@@ -56,7 +56,7 @@ Point OrbitCamera::position() const {
     };
 }
 
-Point OrbitCamera::direction() const {
+Point OrbitCamera::direction() const { // Разворачиваем стрелку. back направлена от цели к камере, а взгляд — от камеры к цели
     const Point back = backwardAxis();
     return {-back.x, -back.y, -back.z};
 }

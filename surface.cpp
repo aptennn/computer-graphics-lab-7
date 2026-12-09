@@ -10,7 +10,7 @@ namespace geometry {
 Polyhedron makeFunctionSurface(HeightFunction height,
                                double xMin, double xMax,
                                double yMin, double yMax,
-                               int xSegments, int ySegments) {
+                               int xSegments, int ySegments) { // на сколько отрезков разбить область построения
     constexpr int maxSegments = 200;
 
     if (height == nullptr) {
@@ -31,15 +31,15 @@ Polyhedron makeFunctionSurface(HeightFunction height,
     const std::size_t columns = static_cast<std::size_t>(xSegments) + 1;
     const std::size_t rows = static_cast<std::size_t>(ySegments) + 1;
 
-    std::vector<Point> vertices;
-    std::vector<Polygon> faces;
+    std::vector<Point> vertices; // точки
+    std::vector<Polygon> faces; // грани
     vertices.reserve(rows * columns);
-    faces.reserve(2 * (rows - 1) * (columns - 1));
+    faces.reserve(2 * (rows - 1) * (columns - 1)); // резервируем грани
 
     // Сначала вычисляем вершины по рядам.
     for (std::size_t row = 0; row < rows; ++row) {
         const double yFraction = static_cast<double>(row) / ySegments;
-        const double y = std::lerp(yMin, yMax, yFraction);
+        const double y = std::lerp(yMin, yMax, yFraction); // берёт точку между границами. Доля 0 даёт начало, 0.5 — середину, 1 — конец.
 
         for (std::size_t column = 0; column < columns; ++column) {
             const double xFraction = static_cast<double>(column) / xSegments;

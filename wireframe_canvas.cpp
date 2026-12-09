@@ -171,17 +171,23 @@ void WireframeCanvas::paintEvent(QPaintEvent*) {
     painter.save();
     painter.setClipRect(viewport);
     if (filledMode_) {
-        //Лилия: лабораторная 9
-         std::vector<geometry::RasterObject> objects{{&model_, qRgb(66, 133, 194)}};
+        // Лилия: лабораторная 9. Михаил: текстура и цвет объекта.
+        const geometry::Texture* texture = texture_.isNull() ? nullptr : &texture_;
+
+        std::vector<geometry::RasterObject> objects;
+        objects.push_back({&model_, objectColor_, texture});
         constexpr QRgb colors[] = {qRgb(220, 112, 70), qRgb(104, 165, 91), qRgb(157, 110, 178)};
         for (std::size_t i = 0; i < additionalModels_.size(); ++i)
-            objects.push_back({&additionalModels_[i], colors[i % 3]});
+            objects.push_back({&additionalModels_[i], colors[i % 3], texture});
 
         geometry::RenderOptions opts;
         opts.mode = shadingMode_;
         opts.light = light_;
         opts.toonLevels = toonLevels_;
-        opts.useVertexNormals = (shadingMode_ != geometry::ShadingMode::Flat);
+        // Нормали нужны только там, где считается освещение.
+        opts.useVertexNormals = shadingMode_ == geometry::ShadingMode::Gouraud ||
+                                shadingMode_ == geometry::ShadingMode::Phong ||
+                                shadingMode_ == geometry::ShadingMode::Toon;
 
         const QImage frame = geometry::ZBufferRenderer::render(
             objects, view, size(), viewport.center(), scale, cullBackfaces_, opts);
@@ -259,9 +265,20 @@ void WireframeCanvas::paintEvent(QPaintEvent*) {
         painter.drawText(viewport, Qt::AlignCenter,
                          "Модель за камерой. Увеличьте расстояние камеры.");
     }
+    // Подпись внизу: удобно для скриншотов в отчёте.
+    QString renderName = "Каркасный режим";
+    if (filledMode_) {
+        switch (shadingMode_) {
+        case geometry::ShadingMode::Flat:    renderName = "Плоская закраска"; break;
+        case geometry::ShadingMode::Gouraud: renderName = "Гуро"; break;
+        case geometry::ShadingMode::Phong:   renderName = "Фонг"; break;
+        case geometry::ShadingMode::Toon:    renderName = "Фонг (тун)"; break;
+        case geometry::ShadingMode::Texture: renderName = "Текстура"; break;
+        }
+    }
     painter.drawText(QRectF(12, height() - 32, width() - 24, 24),
                      Qt::AlignLeft | Qt::AlignVCenter,
-                     QString("%1 · %2").arg(filledMode_ ? "Z-буфер" : "Каркасный режим")
+                     QString("%1 · %2").arg(renderName)
                          .arg(projectionType_ == geometry::ProjectionType::Perspective
                                   ? "Перспективная" : "Аксонометрическая"));
 }

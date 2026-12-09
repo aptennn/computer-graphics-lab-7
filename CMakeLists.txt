@@ -30,7 +30,11 @@ add_executable(computer_graphics6
         projection.cpp projection.h
         mainwindow.cpp mainwindow.h
         camera.h
-        camera.cpp)
+        camera.cpp
+        texture.h
+        texture.cpp
+        uv_mapping.h
+        uv_mapping.cpp)
 target_link_libraries(computer_graphics6
         PRIVATE Qt6::Core
         Qt6::Gui
@@ -49,8 +53,9 @@ if(BUILD_TESTING)
     add_executable(lab6_window_test
             tests/window.cpp mainwindow.cpp mainwindow.h
             wireframe_canvas.cpp wireframe_renderer.cpp
-            zbuffer_renderer.cpp camera.cpp
-            geometry.cpp obj_io.cpp surface.cpp mat4.cpp projection.cpp)
+            zbuffer_renderer.cpp camera.cpp lighting.cpp
+            geometry.cpp obj_io.cpp surface.cpp mat4.cpp projection.cpp
+            texture.cpp uv_mapping.cpp)
     target_include_directories(lab6_window_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(lab6_window_test PRIVATE Qt6::Widgets)
     add_test(NAME lab6_window COMMAND lab6_window_test)
@@ -62,7 +67,7 @@ if(BUILD_TESTING)
     add_test(NAME lab7_obj COMMAND lab7_obj_test)
 
     add_executable(lab8_zbuffer_test tests/zbuffer.cpp zbuffer_renderer.cpp
-            geometry.cpp mat4.cpp projection.cpp)
+            geometry.cpp mat4.cpp projection.cpp lighting.cpp texture.cpp)
     target_include_directories(lab8_zbuffer_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(lab8_zbuffer_test PRIVATE Qt6::Gui)
     set_target_properties(lab8_zbuffer_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
@@ -76,9 +81,18 @@ if(BUILD_TESTING)
     set_target_properties(lab9_attributes_lambert_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
     add_test(NAME lab9_attributes_lambert COMMAND lab9_attributes_lambert_test)
 
+    # Лаба 9 — Михаил — текстура, развёртка и режим Texture.
+    add_executable(lab9_texture_test
+            tests/texture.cpp texture.cpp uv_mapping.cpp geometry.cpp mat4.cpp
+            obj_io.cpp projection.cpp zbuffer_renderer.cpp lighting.cpp)
+    target_include_directories(lab9_texture_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(lab9_texture_test PRIVATE Qt6::Gui)
+    set_target_properties(lab9_texture_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+    add_test(NAME lab9_texture COMMAND lab9_texture_test)
+
     # Windows must be able to find the Qt DLLs when CTest launches the tests.
     if(WIN32)
-        set_tests_properties(lab6_window lab8_zbuffer lab9_attributes_lambert PROPERTIES
+        set_tests_properties(lab6_window lab8_zbuffer lab9_attributes_lambert lab9_texture PROPERTIES
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
     endif()
 endif()

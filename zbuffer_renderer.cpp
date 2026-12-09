@@ -81,6 +81,13 @@ QRgb shadeFragment(const RasterVertex& frag, const RasterObject& object,
             return lighting::lambertColor(n, p, opt.light, object.color);
         return lighting::toonColor(n, p, opt.light, object.color, opt.toonLevels);
     }
+    case ShadingMode::Texture: {
+        // Лаба 9 — Михаил — выборка текстуры по интерполированным UV.
+        // Нет текстуры или UV — плоский цвет вместо ошибки.
+        if (object.texture == nullptr || !frag.hasUv) return object.color;
+        const QColor color = object.texture->sample(frag.u, frag.v);
+        return qRgba(color.red(), color.green(), color.blue(), qAlpha(object.color));
+    }
     }
     return object.color;
 }

@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "geometry.h"
+#include "texture.h"
 
 class QComboBox;
 class QCheckBox;
@@ -12,6 +13,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QPushButton;
 class QLineEdit;
+class QSpinBox;
 class WireframeCanvas;
 
 // главное окно — управление моделью и её аффинными преобразованиями.
@@ -49,6 +51,16 @@ private:
     QLabel* objStatus_ = nullptr;
     QComboBox* renderModeBox_ = nullptr;
     QCheckBox* overlapDemoBox_ = nullptr;
+
+    // Лаба 9 — Михаил — освещение, цвет и текстура.
+    std::array<QDoubleSpinBox*, 3> lightPos_{};
+    QDoubleSpinBox* ambient_ = nullptr;
+    QDoubleSpinBox* diffuse_ = nullptr;
+    QSpinBox* toonLevelsBox_ = nullptr;
+    QPushButton* objectColorButton_ = nullptr;
+    QComboBox* textureBox_ = nullptr;
+    QRgb objectColor_ = qRgb(66, 133, 194);
+    geometry::Texture texture_;
 
     QDoubleSpinBox* tx_ = nullptr; QDoubleSpinBox* ty_ = nullptr; QDoubleSpinBox* tz_ = nullptr;
 

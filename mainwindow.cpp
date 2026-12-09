@@ -2,6 +2,7 @@
 
 #include <QComboBox>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
@@ -9,6 +10,7 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QGridLayout>
+#include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QStringList>
@@ -28,6 +30,7 @@
 #include "mat4.h"
 #include "obj_io.h"
 #include "surface.h"
+#include "uv_mapping.h"
 #include "wireframe_canvas.h"
 
 namespace {
@@ -243,12 +246,63 @@ MainWindow::MainWindow(QWidget* parent)
     auto* zLayout = new QVBoxLayout(zGroup);
     renderModeBox_ = new QComboBox(zGroup);
     renderModeBox_->setObjectName("renderModeBox");
-    renderModeBox_->addItems({"Каркас", "Закраска с Z-буфером"});
+    // Индекс 1 обязан остаться «Плоской закраской»: на него опирается tests/window.cpp.
+    renderModeBox_->addItems({"Каркас", "Плоская закраска", "Гуро",
+                              "Фонг", "Фонг (тун)", "Текстура"});
     overlapDemoBox_ = new QCheckBox("Показать 3 перекрывающихся объекта", zGroup);
     overlapDemoBox_->setObjectName("overlapDemoBox");
     zLayout->addWidget(renderModeBox_);
     zLayout->addWidget(overlapDemoBox_);
     panelLayout->addWidget(zGroup);
+
+    // Лаба 9 — Михаил — параметры освещения и текстуры.
+    auto* shadingGroup = new QGroupBox("Освещение и текстура", panel);
+    auto* shadingForm = new QFormLayout(shadingGroup);
+
+    const std::array<QString, 3> axisNames{"X", "Y", "Z"};
+    const std::array<double, 3> lightDefaults{4.0, 4.0, 6.0};
+    for (int i = 0; i < 3; ++i) {
+        lightPos_[i] = new QDoubleSpinBox(shadingGroup);
+        lightPos_[i]->setObjectName(QString("light%1").arg(axisNames[i]));
+        lightPos_[i]->setRange(-20.0, 20.0);
+        lightPos_[i]->setDecimals(1);
+        lightPos_[i]->setSingleStep(0.5);
+        lightPos_[i]->setValue(lightDefaults[i]);
+        shadingForm->addRow(QString("Свет %1:").arg(axisNames[i]), lightPos_[i]);
+    }
+
+    ambient_ = new QDoubleSpinBox(shadingGroup);
+    ambient_->setObjectName("ambient");
+    ambient_->setRange(0.0, 1.0);
+    ambient_->setDecimals(2);
+    ambient_->setSingleStep(0.05);
+    ambient_->setValue(0.15);
+    shadingForm->addRow("Фон (ambient):", ambient_);
+
+    diffuse_ = new QDoubleSpinBox(shadingGroup);
+    diffuse_->setObjectName("diffuse");
+    diffuse_->setRange(0.0, 1.0);
+    diffuse_->setDecimals(2);
+    diffuse_->setSingleStep(0.05);
+    diffuse_->setValue(0.85);
+    shadingForm->addRow("Диффузия:", diffuse_);
+
+    toonLevelsBox_ = new QSpinBox(shadingGroup);
+    toonLevelsBox_->setObjectName("toonLevels");
+    toonLevelsBox_->setRange(1, 16);
+    toonLevelsBox_->setValue(4);
+    shadingForm->addRow("Ступеней туна:", toonLevelsBox_);
+
+    objectColorButton_ = new QPushButton("Цвет объекта…", shadingGroup);
+    objectColorButton_->setObjectName("objectColorButton");
+    shadingForm->addRow(objectColorButton_);
+
+    textureBox_ = new QComboBox(shadingGroup);
+    textureBox_->setObjectName("textureBox");
+    textureBox_->addItems({"Шахматка", "UV-сетка", "Изображение из файла…"});
+    shadingForm->addRow("Текстура:", textureBox_);
+
+    panelLayout->addWidget(shadingGroup);
 
     // Лекция 9, слайды 39 и 54: выбор матрицы проекции.
     auto* projectionGroup = new QGroupBox("Проекция", panel);
@@ -282,7 +336,7 @@ MainWindow::MainWindow(QWidget* parent)
     projectionForm->addRow("Азимут камеры:", orbitAzimuth);
 
     auto* orbitElevation = new QDoubleSpinBox(projectionGroup);
-    orbitElevation->setRange(-85.0, 85.0);
+    orbitElevation->setRange(-90.0, 90.0);
     orbitElevation->setDecimals(0);
     orbitElevation->setSingleStep(5.0);
     orbitElevation->setValue(25.0);
@@ -443,9 +497,9 @@ MainWindow::MainWindow(QWidget* parent)
         const auto height = kSurfacePresets[functionBox->currentIndex()].height;
 
         try {
-            model_ = geometry::makeFunctionSurface(
+            model_ = geometry::withPlanarUv(geometry::makeFunctionSurface(
                 height, left, right, bottom, top,
-                xSegments->value(), ySegments->value());
+                xSegments->value(), ySegments->value()));
 
             // У поверхности нет единой длины ребра.
             // Для настроек холста используем опорную величину 2, как в lab6.
@@ -471,9 +525,76 @@ MainWindow::MainWindow(QWidget* parent)
         if (!path.endsWith(".obj", Qt::CaseInsensitive)) path += ".obj";
         saveObjFile(path);
     });
+    // Индекс комбобокса → пара «каркас/заливка» + режим закраски.
     connect(renderModeBox_, &QComboBox::currentIndexChanged, this, [this](int index) {
-        canvas_->setFilledMode(index == 1);
+        canvas_->setFilledMode(index != 0);
+        switch (index) {
+        case 0: break; // каркас: режим закраски не используется
+        case 1: canvas_->setShadingMode(geometry::ShadingMode::Flat); break;
+        case 2: canvas_->setShadingMode(geometry::ShadingMode::Gouraud); break;
+        case 3: canvas_->setShadingMode(geometry::ShadingMode::Phong); break;
+        case 4: canvas_->setShadingMode(geometry::ShadingMode::Toon); break;
+        case 5: canvas_->setShadingMode(geometry::ShadingMode::Texture); break;
+        default: break;
+        }
     });
+
+    // Свет и ступени туна: любое изменение сразу перерисовывает холст.
+    const auto applyLight = [this] {
+        Light light;
+        light.position = {lightPos_[0]->value(), lightPos_[1]->value(), lightPos_[2]->value()};
+        light.ambient = ambient_->value();
+        light.diffuse = diffuse_->value();
+        canvas_->setLight(light);
+        canvas_->setToonLevels(toonLevelsBox_->value());
+    };
+    for (auto* box : lightPos_) {
+        connect(box, &QDoubleSpinBox::valueChanged, this, [applyLight] { applyLight(); });
+    }
+    connect(ambient_, &QDoubleSpinBox::valueChanged, this, [applyLight] { applyLight(); });
+    connect(diffuse_, &QDoubleSpinBox::valueChanged, this, [applyLight] { applyLight(); });
+    connect(toonLevelsBox_, &QSpinBox::valueChanged, this, [applyLight] { applyLight(); });
+
+    // Цвет объекта: подсвечиваем кнопку выбранным цветом.
+    const auto updateObjectColorButton = [this] {
+        objectColorButton_->setStyleSheet(
+            QString("background-color: %1").arg(QColor(objectColor_).name()));
+    };
+    connect(objectColorButton_, &QPushButton::clicked, this, [this, updateObjectColorButton] {
+        const QColor color = QColorDialog::getColor(QColor(objectColor_), this, "Цвет объекта");
+        if (!color.isValid()) return; // пользователь нажал «Отмена»
+        objectColor_ = color.rgb();
+        updateObjectColorButton();
+        canvas_->setObjectColor(objectColor_);
+    });
+
+    // Выбор текстуры. Для файла: если диалог отменён — откатываемся на шахматку.
+    const auto applyTexture = [this](int index) {
+        if (index == 1) {
+            texture_ = geometry::Texture::uvGrid(256, 8);
+        } else if (index == 2) {
+            const QString path = QFileDialog::getOpenFileName(
+                this, "Загрузить текстуру", QString(),
+                "Изображения (*.png *.jpg *.jpeg *.bmp)");
+            const QImage image = path.isEmpty() ? QImage() : QImage(path);
+            if (image.isNull()) {
+                textureBox_->setCurrentIndex(0); // откат: файл не выбран
+                return;
+            }
+            texture_ = geometry::Texture::fromImage(image);
+        } else {
+            texture_ = geometry::Texture::checkerboard(256, QColor(250, 250, 250),
+                                                       QColor(45, 45, 45), 4);
+        }
+        canvas_->setTexture(texture_);
+    };
+    connect(textureBox_, &QComboBox::currentIndexChanged, this, applyTexture);
+
+    // Значения по умолчанию должны попасть в холст до первой отрисовки.
+    applyLight();
+    updateObjectColorButton();
+    canvas_->setObjectColor(objectColor_);
+    applyTexture(0);
     connect(overlapDemoBox_, &QCheckBox::toggled, this, [this] { updateOverlapDemo(); });
     connect(edgeBox_, &QDoubleSpinBox::valueChanged, this, [this] { rebuildModel(); });
     connect(transBtn,   &QPushButton::clicked, this, &MainWindow::applyTranslate);
@@ -560,6 +681,8 @@ void MainWindow::rebuildModel() {
     canvas_->setAutoFit(false);
     edgeLength_ = edgeBox_->value();
     model_ = geometry::makeRegularSolid(solidFromIndex(solidBox_->currentIndex()), edgeLength_);
+    // Лаба 9 — Михаил — у правильных многогранников UV нет, раскладываем.
+    model_ = geometry::withFaceUv(model_);
     updateOverlapDemo();
     objStatus_->setText("Выбран правильный многогранник.");
     canvas_->update();
@@ -579,6 +702,8 @@ bool MainWindow::loadObjFile(const QString& path) {
     try {
         std::istringstream input(std::string(bytes.constData(), bytes.size()));
         auto imported = geometry::readObj(input);
+        // UV из OBJ сохраняем, недостающие раскладываем автоматически.
+        imported = geometry::withFaceUvIfMissing(imported);
         const auto& vertices = imported.vertices();
         double minX = vertices.front().x, maxX = minX;
         double minY = vertices.front().y, maxY = minY;
@@ -695,11 +820,13 @@ void MainWindow::updateOverlapDemo() {
     }
     const auto center = model_.center();
     auto cube = geometry::makeRegularSolid(geometry::RegularSolid::Hexahedron, edgeLength_ * 0.85);
+    cube = geometry::withFaceUv(cube);
     cube.translate(center.x + edgeLength_ * 0.85,
                    center.y + edgeLength_ * 0.15,
                    center.z - edgeLength_ * 0.55);
     auto octahedron = geometry::makeRegularSolid(geometry::RegularSolid::Octahedron,
                                                   edgeLength_ * 0.95);
+    octahedron = geometry::withFaceUv(octahedron);
     octahedron.translate(center.x - edgeLength_ * 0.65,
                          center.y - edgeLength_ * 0.15,
                          center.z + edgeLength_ * 0.65);
@@ -741,7 +868,8 @@ void MainWindow::buildRevolution() {
 
     try {
         importedModel_.reset();
-        model_ = geometry::makeSolidOfRevolution(generatrix, axis, segments);
+        model_ = geometry::withPlanarUv(
+            geometry::makeSolidOfRevolution(generatrix, axis, segments));
         canvas_->setAutoFit(true);
         updateOverlapDemo();
         objStatus_->setText(QString("Построена фигура вращения (%1 вершин, %2 граней)")

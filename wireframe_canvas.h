@@ -5,6 +5,7 @@
 #include "geometry.h"
 #include "projection.h"
 #include "zbuffer_renderer.h"
+#include "texture.h"
 #include <optional>
 #include <vector>
 
@@ -31,6 +32,9 @@ public:
     void setShadingMode(geometry::ShadingMode mode) { shadingMode_ = mode; update(); }
     void setToonLevels(int levels) { toonLevels_ = std::max(1, levels); update(); }
     void setLight(const Light& light) { light_ = light; update(); }
+    // Лаба 9 — Михаил — текстура для режима Texture и цвет объекта.
+    void setTexture(const geometry::Texture& texture) { texture_ = texture; update(); }
+    void setObjectColor(QRgb color) { objectColor_ = color; update(); }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -58,4 +62,6 @@ private:
     geometry::ShadingMode shadingMode_ = geometry::ShadingMode::Flat;
     int toonLevels_ = 4;
     Light light_{};
+    geometry::Texture texture_;
+    QRgb objectColor_ = qRgb(66, 133, 194);
 };

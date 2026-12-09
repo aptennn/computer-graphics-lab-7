@@ -3,6 +3,7 @@
 #include "geometry.h"
 #include "projection.h"
 #include "lighting.h"
+#include "texture.h"
 
 #include <QImage>
 #include <QPointF>
@@ -15,10 +16,12 @@ namespace geometry {
 struct RasterObject {
     const Polyhedron* model;
     QRgb color;
+    // Лаба 9 — Михаил — текстура необязательна: nullptr значит «текстуры нет».
+    const Texture* texture = nullptr;
 };
 
-// Лилия: режим закраски.
-enum class ShadingMode { Flat, Gouraud, Phong, Toon };
+// Лилия: режим закраски. Михаил: добавлен режим текстуры.
+enum class ShadingMode { Flat, Gouraud, Phong, Toon, Texture };
 
 struct RenderOptions {
     ShadingMode mode = ShadingMode::Flat;
