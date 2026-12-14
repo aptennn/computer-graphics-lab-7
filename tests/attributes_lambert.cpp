@@ -24,6 +24,30 @@ bool samePoint(const Point& a, const Point& b) {
 }
 
 // Лаба 9 — Егор — проверка плоских и сглаженных нормалей.
+void testRegularSolidSharpNormals() {
+    for (auto solid : {RegularSolid::Tetrahedron, RegularSolid::Hexahedron,
+                       RegularSolid::Octahedron, RegularSolid::Icosahedron,
+                       RegularSolid::Dodecahedron}) {
+        auto model = makeRegularSolid(solid);
+        const auto checkNormals = [&] {
+            for (const auto& face : model.faces()) {
+                require(face.corners.size() == face.vertexIndices.size(),
+                        "Regular solid has no explicit corner normals");
+                const Point expected = faceNormal(model, face);
+                for (const auto& corner : face.corners) {
+                    require(samePoint(corner.normal, expected),
+                            "Regular solid smoothed an edge between its faces");
+                }
+            }
+        };
+        checkNormals();
+        model.scale(2, 1, 3);
+        model.rotate(0.7, 'y');
+        model.reflect(Mat4::reflectionYZ());
+        checkNormals();
+    }
+}
+
 void testGeneratedNormals() {
     auto cube = makeRegularSolid(RegularSolid::Hexahedron);
     computeVertexNormals(cube, NormalMode::Flat);
@@ -145,15 +169,46 @@ void testLambert() {
             "Lambert RGB scaling or alpha is wrong");
 }
 
+void testLectureToon() {
+    const Point p{};
+    const Light light{{0, 0, 10}};
+    const QRgb base = qRgba(200, 100, 50, 180);
+    const QRgb dark = qRgba(60, 30, 15, 180);
+    const QRgb bright = qRgba(255, 130, 65, 180);
+    require(lighting::toonColor({0, 0, -2}, p, light, base) == dark,
+            "Toon back light must select the lecture's dark tone");
+    require(lighting::toonColor({}, p, light, base) == dark &&
+            lighting::toonColor({0, 0, 1}, light.position, light, base) == dark,
+            "Degenerate toon directions must use the ambient tone");
+    require(lighting::toonColor({std::sqrt(0.91), 0, 0.3}, p, light, base) == base,
+            "Toon middle band must preserve the material color");
+    require(lighting::toonColor({0, 0, 5}, p, light, base) == bright,
+            "Toon bright band must multiply by 1.3, clamp RGB and preserve alpha");
+
+    // Проверяем строгие сравнения на порогах без погрешности нормализации N·L.
+    for (double threshold : {0.4, 0.7}) {
+        Light boundary = light;
+        boundary.diffuse = 0.0;
+        boundary.ambient = std::nextafter(threshold, 0.0);
+        require(lighting::toonColor({0, 0, 1}, p, boundary, base) ==
+                    (threshold == 0.4 ? dark : base), "Wrong tone just below a threshold");
+        boundary.ambient = threshold;
+        require(lighting::toonColor({0, 0, 1}, p, boundary, base) ==
+                    (threshold == 0.4 ? base : bright), "Wrong tone exactly at a threshold");
+    }
+}
+
 } // namespace
 
 int main() {
     try {
         testGeneratedNormals();
+        testRegularSolidSharpNormals();
         testTransformedNormals();
         testObjAttributes();
         testInvalidObjReferences();
         testLambert();
+        testLectureToon();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

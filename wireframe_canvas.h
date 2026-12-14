@@ -30,7 +30,6 @@ public:
     void setViewDirection(const geometry::Point& direction);
     // Лилия: режим закраски и параметры.
     void setShadingMode(geometry::ShadingMode mode) { shadingMode_ = mode; update(); }
-    void setToonLevels(int levels) { toonLevels_ = std::max(1, levels); update(); }
     void setLight(const Light& light) { light_ = light; update(); }
     // Лаба 9 — Михаил — текстура для режима Texture и цвет объекта.
     void setTexture(const geometry::Texture& texture) { texture_ = texture; update(); }
@@ -60,7 +59,6 @@ private:
     bool cullBackfaces_ = false;
     std::optional<geometry::Mat4> axonometricView_;
     geometry::ShadingMode shadingMode_ = geometry::ShadingMode::Flat;
-    int toonLevels_ = 4;
     Light light_{};
     geometry::Texture texture_;
     QRgb objectColor_ = qRgb(66, 133, 194);

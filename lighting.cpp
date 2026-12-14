@@ -32,23 +32,17 @@ QRgb lambertColor(const geometry::Point& n, const geometry::Point& p, const Ligh
                  static_cast<int>(std::lround(qBlue(base) * intensity)), qAlpha(base));
 }
 
-//Лилия: туншейдинг
+// Лекция 11, слайд 43: пороги применяются к освещённости, затем
+// выбирается цвет материала. При стандартном свете diff = 0.2 + max(N·L, 0).
 QRgb toonColor(const geometry::Point& n, const geometry::Point& p,
-               const Light& light, QRgb base, int toonLevels) {
-    if (toonLevels < 1) toonLevels = 1;
-    const auto normal = normalized(n);
-    const auto direction = normalized({light.position.x - p.x,
-                                       light.position.y - p.y,
-                                       light.position.z - p.z});
-    double cosine = normal.x * direction.x + normal.y * direction.y + normal.z * direction.z;
-    cosine = std::clamp(cosine, 0.0, 1.0);
-    const int level = std::min(toonLevels - 1,
-                               static_cast<int>(std::floor(cosine * toonLevels)));
-    const double step = static_cast<double>(level) / static_cast<double>(toonLevels);
-    const double intensity = std::clamp(light.ambient + light.diffuse * step, 0.0, 1.0);
-    return qRgba(static_cast<int>(std::lround(qRed(base) * intensity)),
-                 static_cast<int>(std::lround(qGreen(base) * intensity)),
-                 static_cast<int>(std::lround(qBlue(base) * intensity)), qAlpha(base));
+               const Light& light, QRgb base) {
+    // Ограничение diff сверху единицей не меняет выбор порогов 0.4 и 0.7.
+    const double diff = lambertFactor(n, p, light);
+    const double tone = diff < 0.4 ? 0.3 : (diff < 0.7 ? 1.0 : 1.3);
+    const auto channel = [tone](int value) {
+        return static_cast<int>(std::lround(std::clamp(value * tone, 0.0, 255.0)));
+    };
+    return qRgba(channel(qRed(base)), channel(qGreen(base)), channel(qBlue(base)), qAlpha(base));
 }
 
 } // namespace lighting

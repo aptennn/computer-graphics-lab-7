@@ -350,36 +350,44 @@ Polyhedron makeRegularSolid(RegularSolid solid, double edgeLength) {
         throw std::invalid_argument("Edge length must be finite and positive");
     }
 
+    // Лекция 11, слайд 59: на острых рёбрах нормали разделяются.
+    // Corner хранит свою нормаль для каждой грани у общей позиции вершины.
+    // Задаём её до преобразований, чтобы рендерер не сглаживал многогранник.
+    const auto withSharpEdges = [](Polyhedron model) {
+        computeVertexNormals(model, NormalMode::Flat);
+        return model;
+    };
+
     switch (solid) {
     case RegularSolid::Tetrahedron: {
         const double a = edgeLength / (2.0 * std::sqrt(2.0));
-        return {
+        return withSharpEdges({
             {{ a,  a,  a}, {-a, -a,  a}, {-a,  a, -a}, { a, -a, -a}},
             {{{0, 2, 1}}, {{0, 1, 3}}, {{0, 3, 2}}, {{1, 2, 3}}}
-        };
+        });
     }
     case RegularSolid::Hexahedron: {
         const double a = edgeLength / 2.0;
-        return {
+        return withSharpEdges({
             {{-a, -a, -a}, { a, -a, -a}, { a,  a, -a}, {-a,  a, -a},
              {-a, -a,  a}, { a, -a,  a}, { a,  a,  a}, {-a,  a,  a}},
             {{{0, 3, 2, 1}}, {{4, 5, 6, 7}}, {{0, 1, 5, 4}},
              {{3, 7, 6, 2}}, {{0, 4, 7, 3}}, {{1, 2, 6, 5}}}
-        };
+        });
     }
     case RegularSolid::Octahedron: {
         const double a = edgeLength / std::sqrt(2.0);
-        return {
+        return withSharpEdges({
             {{ a, 0, 0}, {-a, 0, 0}, {0,  a, 0}, {0, -a, 0},
              {0, 0,  a}, {0, 0, -a}},
             {{{4, 0, 2}}, {{4, 2, 1}}, {{4, 1, 3}}, {{4, 3, 0}},
              {{5, 2, 0}}, {{5, 1, 2}}, {{5, 3, 1}}, {{5, 0, 3}}}
-        };
+        });
     }
     case RegularSolid::Icosahedron:
-        return makeIcosahedron(edgeLength);
+        return withSharpEdges(makeIcosahedron(edgeLength));
     case RegularSolid::Dodecahedron:
-        return makeDodecahedron(edgeLength);
+        return withSharpEdges(makeDodecahedron(edgeLength));
     }
     throw std::invalid_argument("Unknown regular solid");
 }

@@ -282,7 +282,7 @@ MainWindow::MainWindow(QWidget* parent)
     ambient_->setRange(0.0, 1.0);
     ambient_->setDecimals(2);
     ambient_->setSingleStep(0.05);
-    ambient_->setValue(0.15);
+    ambient_->setValue(Light{}.ambient);
     shadingForm->addRow("Фон (ambient):", ambient_);
 
     diffuse_ = new QDoubleSpinBox(shadingGroup);
@@ -290,14 +290,12 @@ MainWindow::MainWindow(QWidget* parent)
     diffuse_->setRange(0.0, 1.0);
     diffuse_->setDecimals(2);
     diffuse_->setSingleStep(0.05);
-    diffuse_->setValue(0.85);
+    diffuse_->setValue(Light{}.diffuse);
     shadingForm->addRow("Диффузия:", diffuse_);
 
-    toonLevelsBox_ = new QSpinBox(shadingGroup);
-    toonLevelsBox_->setObjectName("toonLevels");
-    toonLevelsBox_->setRange(1, 16);
-    toonLevelsBox_->setValue(4);
-    shadingForm->addRow("Ступеней туна:", toonLevelsBox_);
+    auto* toonInfo = new QLabel("Тун: три тона — тёмный, основной и светлый", shadingGroup);
+    toonInfo->setWordWrap(true);
+    shadingForm->addRow(toonInfo);
 
     objectColorButton_ = new QPushButton("Цвет объекта…", shadingGroup);
     objectColorButton_->setObjectName("objectColorButton");
@@ -533,6 +531,8 @@ MainWindow::MainWindow(QWidget* parent)
     });
     // Индекс комбобокса → пара «каркас/заливка» + режим закраски.
     connect(renderModeBox_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        // Лаба 9 требует освещение и текстуру с удалением нелицевых граней.
+        if (index >= 2 && index <= 5) cullCheckBox_->setChecked(true);
         canvas_->setFilledMode(index != 0);
         switch (index) {
         case 0: break; // каркас: режим закраски не используется
@@ -545,21 +545,19 @@ MainWindow::MainWindow(QWidget* parent)
         }
     });
 
-    // Свет и ступени туна: любое изменение сразу перерисовывает холст.
+    // Любое изменение света сразу перерисовывает холст.
     const auto applyLight = [this] {
         Light light;
         light.position = {lightPos_[0]->value(), lightPos_[1]->value(), lightPos_[2]->value()};
         light.ambient = ambient_->value();
         light.diffuse = diffuse_->value();
         canvas_->setLight(light);
-        canvas_->setToonLevels(toonLevelsBox_->value());
     };
     for (auto* box : lightPos_) {
         connect(box, &QDoubleSpinBox::valueChanged, this, [applyLight] { applyLight(); });
     }
     connect(ambient_, &QDoubleSpinBox::valueChanged, this, [applyLight] { applyLight(); });
     connect(diffuse_, &QDoubleSpinBox::valueChanged, this, [applyLight] { applyLight(); });
-    connect(toonLevelsBox_, &QSpinBox::valueChanged, this, [applyLight] { applyLight(); });
 
     // Цвет объекта: подсвечиваем кнопку выбранным цветом.
     const auto updateObjectColorButton = [this] {

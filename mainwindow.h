@@ -56,7 +56,6 @@ private:
     std::array<QDoubleSpinBox*, 3> lightPos_{};
     QDoubleSpinBox* ambient_ = nullptr;
     QDoubleSpinBox* diffuse_ = nullptr;
-    QSpinBox* toonLevelsBox_ = nullptr;
     QPushButton* objectColorButton_ = nullptr;
     QComboBox* textureBox_ = nullptr;
     QRgb objectColor_ = qRgb(66, 133, 194);

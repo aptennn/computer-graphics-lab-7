@@ -79,7 +79,7 @@ QRgb shadeFragment(const RasterVertex& frag, const RasterObject& object,
         const geometry::Point p{frag.cx, frag.cy, frag.cz};
         if (opt.mode == ShadingMode::Phong)
             return lighting::lambertColor(n, p, opt.light, object.color);
-        return lighting::toonColor(n, p, opt.light, object.color, opt.toonLevels);
+        return lighting::toonColor(n, p, opt.light, object.color);
     }
     case ShadingMode::Texture: {
         // Лаба 9 — Михаил — выборка текстуры по интерполированным UV.
@@ -116,6 +116,9 @@ void drawTriangle(const RasterVertex& a, const RasterVertex& b, const RasterVert
             RasterVertex pixel;
             pixel.x = double(x) + 0.5;
             pixel.y = double(y) + 0.5;
+            // Лекция 11, слайд 51: линейная интерполяция по треугольнику.
+            // Барицентрические веса эквивалентны интерполяции по рёбрам,
+            // затем вдоль строки; в перспективе атрибуты корректируются через 1/w.
             const double u = cross2(b, c, pixel) / area;
             const double v = cross2(c, a, pixel) / area;
             const double w = 1.0 - u - v;

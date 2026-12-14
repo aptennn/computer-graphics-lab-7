@@ -43,13 +43,36 @@ void testLightingUnderViewRotation() {
                          Projection::axonometricMatrix()};
     RenderOptions options;
     options.useVertexNormals = true;
-    options.mode = ShadingMode::Phong;
     options.light.position = {4, 0, 0};
-    const auto color = renderLighting(model, frame, options).pixel(50, 50);
-    require(color == qRgb(180, 180, 180), "Phong center did not face the light");
-    frame.view = Mat4::rotationZ(std::acos(-1.0) / 2.0);
-    require(renderLighting(model, frame, options).pixel(50, 50) == color,
-            "Rotating the camera changed Phong lighting at the same model point");
+    for (auto mode : {ShadingMode::Phong, ShadingMode::Toon}) {
+        options.mode = mode;
+        frame.view = Mat4::identity();
+        const auto color = renderLighting(model, frame, options).pixel(50, 50);
+        const int expected = mode == ShadingMode::Toon ? 234 : 180;
+        require(color == qRgb(expected, expected, expected), "Pixel did not face the light");
+        frame.view = Mat4::rotationZ(std::acos(-1.0) / 2.0);
+        require(renderLighting(model, frame, options).pixel(50, 50) == color,
+                "Rotating the camera changed lighting at the same model point");
+    }
+}
+
+void testToonInterpolatedNormals() {
+    using namespace geometry;
+    const double nx = std::sqrt(0.99);
+    const Corner right{{nx, 0, 0.1}, {}};
+    const Corner left{{-nx, 0, 0.1}, {}};
+    const Polyhedron model({{-1, -1, 0}, {1, -1, 0}, {0, 1, 0}},
+                           {{{0, 1, 2}, {right, right, left}}});
+    const ProjectionView frame{ProjectionType::Axonometric, 4.0, Mat4::identity(),
+                               Projection::axonometricMatrix()};
+    RenderOptions options;
+    options.mode = ShadingMode::Toon;
+    options.useVertexNormals = true;
+    options.light.position = {0, 0, 10};
+    // В вершинах все тона тёмные. В центре веса 1/4, 1/4, 1/2:
+    // нормаль (0, 0, 0.1) после нормализации направлена точно на источник.
+    require(renderLighting(model, frame, options).pixel(50, 50) == qRgb(234, 234, 234),
+            "Toon must normalize the interpolated normal and shade per pixel");
 }
 
 void testNormalsOnFacesWithUv() {
@@ -58,7 +81,10 @@ void testNormalsOnFacesWithUv() {
     auto faces = cube.faces();
     for (auto& face : faces) {
         face.corners.resize(face.vertexIndices.size());
-        for (auto& corner : face.corners) corner.hasUv = true;
+        for (auto& corner : face.corners) {
+            corner.hasUv = true;
+            corner.normal = {}; // Проверяем именно восстановление отсутствующих нормалей.
+        }
     }
     faces.front().corners.front().normal = {-1, 0, 0};
     const Polyhedron model(cube.vertices(), std::move(faces));
@@ -68,10 +94,35 @@ void testNormalsOnFacesWithUv() {
     const auto frame = Projection::fixedView(ProjectionType::Axonometric, 4.0);
     RenderOptions options;
     options.useVertexNormals = true;
-    for (const auto mode : {ShadingMode::Gouraud, ShadingMode::Phong}) {
+    for (const auto mode : {ShadingMode::Gouraud, ShadingMode::Phong, ShadingMode::Toon}) {
         options.mode = mode;
         require(renderLighting(model, frame, options) == renderLighting(withNormals, frame, options),
                 "UVs prevented generation of missing shading normals");
+    }
+}
+
+void testCubeSharpEdges() {
+    using namespace geometry;
+    auto cube = makeRegularSolid(RegularSolid::Hexahedron);
+    cube.scale(1.3, 0.8, 1.1);
+    cube.rotate(0.3, 'z');
+    for (auto type : {ProjectionType::Axonometric, ProjectionType::Perspective}) {
+        const auto frame = Projection::fixedView(type, 6.0);
+        for (auto mode : {ShadingMode::Gouraud, ShadingMode::Phong, ShadingMode::Toon}) {
+            RenderOptions options;
+            options.mode = mode;
+            options.light = {{4, 4, 6}, 0.15, 0.85};
+            // Эталон использует геометрическую нормаль каждой грани.
+            options.useVertexNormals = false;
+            const auto expected = renderLighting(cube, frame, options);
+            options.useVertexNormals = true;
+            require(renderLighting(cube, frame, options) == expected,
+                    "Vertex shading rounded a sharp cube edge");
+            auto smoothCube = cube;
+            computeVertexNormals(smoothCube, NormalMode::Smooth);
+            require(renderLighting(smoothCube, frame, options) != expected,
+                    "Sharp-edge regression scene cannot distinguish smooth normals");
+        }
     }
 }
 
@@ -92,6 +143,9 @@ void testNearClippedLighting() {
     options.mode = ShadingMode::Phong;
     require(renderLighting(model, frame, options).pixel(50, 50) == qRgb(180, 180, 180),
             "Phong did not shade the clipped triangle center with its interpolated normal");
+    options.mode = ShadingMode::Toon;
+    require(renderLighting(model, frame, options).pixel(50, 50) == qRgb(234, 234, 234),
+            "Toon lost its bright band after near clipping");
 
     const Polyhedron onNearPlane({{-1, -1, 0}, {0.01, -0.01, 0.99 * 4.0}, {0, 1, 4}}, {face});
     require(renderLighting(onNearPlane, frame, options).pixel(50, 50) != qRgb(255, 255, 255),
@@ -144,7 +198,9 @@ int main() {
                 if (clippedFrame.pixel(x, y) == red) ++visible;
         require(visible > 0, "Near-plane clipping removed the visible triangle portion");
         testLightingUnderViewRotation();
+        testToonInterpolatedNormals();
         testNormalsOnFacesWithUv();
+        testCubeSharpEdges();
         testNearClippedLighting();
         std::cout << "Z-buffer, near clipping and lighting passed\n";
     } catch (const std::exception& error) {

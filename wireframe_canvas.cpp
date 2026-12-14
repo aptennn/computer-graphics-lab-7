@@ -183,7 +183,6 @@ void WireframeCanvas::paintEvent(QPaintEvent*) {
         geometry::RenderOptions opts;
         opts.mode = shadingMode_;
         opts.light = light_;
-        opts.toonLevels = toonLevels_;
         // Нормали нужны только там, где считается освещение.
         opts.useVertexNormals = shadingMode_ == geometry::ShadingMode::Gouraud ||
                                 shadingMode_ == geometry::ShadingMode::Phong ||

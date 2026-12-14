@@ -282,27 +282,35 @@ int main(int argc, char** argv) {
         // Лаба 9 — Михаил — режимы закраски, свет, тун и текстура.
         invoke(window, "rebuildModel");
         auto* lightX = child<QDoubleSpinBox>(window, "lightX");
-        auto* toonLevels = child<QSpinBox>(window, "toonLevels");
+        auto* diffuse = child<QDoubleSpinBox>(window, "diffuse");
+        auto* culling = child<QCheckBox>(window, "cullBackfaces");
         auto* textureChoice = child<QComboBox>(window, "textureBox");
 
         renderMode->setCurrentIndex(1);
         const auto flatCube = modelImage(*canvas);
         renderMode->setCurrentIndex(2);
+        require(culling->isChecked(), "Gouraud must enable backface culling");
         const auto gouraud = modelImage(*canvas);
         require(gouraud != flatCube, "Gouraud mode did not change the image");
         lightX->setValue(lightX->value() + 5.0);
         require(modelImage(*canvas) != gouraud, "Light position has no effect on Gouraud");
         lightX->setValue(4.0);
 
+        culling->setChecked(false);
         renderMode->setCurrentIndex(3);
+        require(culling->isChecked(), "Phong must enable backface culling");
         require(modelImage(*canvas) != flatCube, "Phong mode did not change the image");
+        culling->setChecked(false);
         renderMode->setCurrentIndex(4);
-        const auto toonFour = modelImage(*canvas);
-        toonLevels->setValue(2);
-        require(modelImage(*canvas) != toonFour, "Toon levels have no effect");
-        toonLevels->setValue(4);
+        require(culling->isChecked(), "Toon must enable backface culling");
+        const auto toon = modelImage(*canvas);
+        diffuse->setValue(0.0);
+        require(modelImage(*canvas) != toon, "Light intensity has no effect on toon bands");
+        diffuse->setValue(1.0);
 
+        culling->setChecked(false);
         renderMode->setCurrentIndex(5);
+        require(culling->isChecked(), "Texture must enable backface culling");
         const auto textured = modelImage(*canvas);
         require(textured != flatCube, "Texture mode did not change the image");
         std::set<QRgb> textureColors;
@@ -317,7 +325,6 @@ int main(int argc, char** argv) {
         textureChoice->setCurrentIndex(0);
         renderMode->setCurrentIndex(0);
 
-        auto* culling = child<QCheckBox>(window, "cullBackfaces");
         auto* viewY = child<QDoubleSpinBox>(window, "viewDirY");
         auto* azimuth = child<QDoubleSpinBox>(window, "orbitAzimuth");
         projection->setCurrentIndex(0);

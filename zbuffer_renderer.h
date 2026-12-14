@@ -26,7 +26,6 @@ enum class ShadingMode { Flat, Gouraud, Phong, Toon, Texture };
 struct RenderOptions {
     ShadingMode mode = ShadingMode::Flat;
     Light light{};                 
-    int toonLevels = 4;            
     bool useVertexNormals = false; 
 };
 
