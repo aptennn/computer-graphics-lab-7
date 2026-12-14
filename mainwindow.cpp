@@ -244,20 +244,26 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* zGroup = new QGroupBox("Егор — лабораторная №8: Z-буфер", panel);
     auto* zLayout = new QVBoxLayout(zGroup);
-    renderModeBox_ = new QComboBox(zGroup);
-    renderModeBox_->setObjectName("renderModeBox");
-    // Индекс 1 обязан остаться «Плоской закраской»: на него опирается tests/window.cpp.
-    renderModeBox_->addItems({"Каркас", "Плоская закраска", "Гуро",
-                              "Фонг", "Фонг (тун)", "Текстура"});
     overlapDemoBox_ = new QCheckBox("Показать 3 перекрывающихся объекта", zGroup);
     overlapDemoBox_->setObjectName("overlapDemoBox");
-    zLayout->addWidget(renderModeBox_);
     zLayout->addWidget(overlapDemoBox_);
     panelLayout->addWidget(zGroup);
 
-    // Лаба 9 — Михаил — параметры освещения и текстуры.
-    auto* shadingGroup = new QGroupBox("Освещение и текстура", panel);
+    auto* shadingGroup = new QGroupBox("Лабораторная №9 — освещение и текстуры", panel);
+    shadingGroup->setObjectName("lab9Group");
     auto* shadingForm = new QFormLayout(shadingGroup);
+
+    renderModeBox_ = new QComboBox(shadingGroup);
+    renderModeBox_->setObjectName("renderModeBox");
+    renderModeBox_->addItems({"Каркас", "Плоская закраска", "Гуро",
+                              "Фонг", "Фонг (тун)", "Текстура"});
+    shadingForm->addRow("Режим отрисовки:", renderModeBox_);
+
+    auto* authors = new QLabel("Егор — Гуро (Ламберт), нормали и атрибуты OBJ\n"
+                               "Лилия — Фонг, тун-шейдинг и растеризация\n"
+                               "Михаил — текстурирование и интерфейс", shadingGroup);
+    authors->setWordWrap(true);
+    shadingForm->addRow(authors);
 
     const std::array<QString, 3> axisNames{"X", "Y", "Z"};
     const std::array<double, 3> lightDefaults{4.0, 4.0, 6.0};

@@ -28,7 +28,7 @@ inline double perspInterp(double u, double v, double w,
     return (u * a + v * b + w * c) / invWsum;
 }
 
-// Near-clipping с интерполяцией всех атрибутов.
+// Отсечение с линейной интерполяцией атрибутов в координатах камеры.
 std::vector<RasterVertex> clipNearPlane(const std::vector<RasterVertex>& polygon, double nearZ) {
     std::vector<RasterVertex> result;
     if (polygon.empty()) return result;
@@ -36,13 +36,13 @@ std::vector<RasterVertex> clipNearPlane(const std::vector<RasterVertex>& polygon
     bool previousInside = previous.cz <= nearZ;
     for (const RasterVertex& current : polygon) {
         const bool inside = current.cz <= nearZ;
-        if (inside != previousInside) {
+        // Вершина на плоскости уже входит в результат.
+        if (inside != previousInside && previous.cz != nearZ && current.cz != nearZ) {
             const double t = (nearZ - previous.cz) / (current.cz - previous.cz);
             RasterVertex hit;
             hit.cx = previous.cx + t * (current.cx - previous.cx);
             hit.cy = previous.cy + t * (current.cy - previous.cy);
             hit.cz = nearZ;
-            hit.invW = previous.invW + t * (current.invW - previous.invW);
             hit.u = previous.u + t * (current.u - previous.u);
             hit.v = previous.v + t * (current.v - previous.v);
             hit.nx = previous.nx + t * (current.nx - previous.nx);
@@ -264,10 +264,10 @@ QImage ZBufferRenderer::render(const std::vector<RasterObject>& objects,
 
         const bool gouraud = options.mode == ShadingMode::Gouraud;
 
-        for (std::size_t fi = 0; fi < model.faces().size(); ++fi) {
-            const Polygon& face = model.faces()[fi];
+        for (const Polygon& face : normalSource.faces()) {
+            const Point flatNormal = faceNormal(model, face);
             if (cullBackfaces && !Projection::isFrontFacing(
-                    view.transformVector(faceNormal(model, face)),
+                    view.transformVector(flatNormal),
                     cameraVertices[face.vertexIndices.front()], frame)) {
                 continue;
             }
@@ -279,17 +279,10 @@ QImage ZBufferRenderer::render(const std::vector<RasterObject>& objects,
                 const Point& cp = cameraVertices[index];
                 const Point wp = model.vertices()[index];
 
-                // Нормаль
-                Point worldNormal = faceNormal(model, face);
+                Point worldNormal = flatNormal;
                 if (options.useVertexNormals) {
-                    if (j < face.corners.size()) {
-                        const Point& cn = face.corners[j].normal;
-                        if (cn.x != 0.0 || cn.y != 0.0 || cn.z != 0.0) worldNormal = cn;
-                    } else if (fi < normalSource.faces().size() &&
-                               j < normalSource.faces()[fi].corners.size()) {
-                        const Point& cn = normalSource.faces()[fi].corners[j].normal;
-                        if (cn.x != 0.0 || cn.y != 0.0 || cn.z != 0.0) worldNormal = cn;
-                    }
+                    const Point& normal = face.corners[j].normal;
+                    if (normal.x != 0.0 || normal.y != 0.0 || normal.z != 0.0) worldNormal = normal;
                 }
                 Point cn3 = normalMat.transformVector(worldNormal);
                 const double nl = std::hypot(cn3.x, cn3.y, cn3.z);
@@ -309,7 +302,6 @@ QImage ZBufferRenderer::render(const std::vector<RasterObject>& objects,
 
                 RasterVertex rv;
                 rv.cx = cp.x; rv.cy = cp.y; rv.cz = cp.z;
-                rv.invW = perspective ? 1.0 / (1.0 - cp.z / cameraDistance) : 1.0;
                 rv.u = uu; rv.v = vv; rv.hasUv = hasUv;
                 rv.nx = cn3.x; rv.ny = cn3.y; rv.nz = cn3.z;
                 rv.r = vr; rv.g = vg; rv.b = vb;
@@ -321,6 +313,7 @@ QImage ZBufferRenderer::render(const std::vector<RasterObject>& objects,
 
             // Проекция камерных точек в экран.
             for (RasterVertex& rv : polygon) {
+                if (perspective) rv.invW = 1.0 / (1.0 - rv.cz / cameraDistance);
                 const Point s = projection.transformPoint({rv.cx, rv.cy, rv.cz});
                 rv.x = origin.x() + s.x * scale;
                 rv.y = origin.y() - s.y * scale;

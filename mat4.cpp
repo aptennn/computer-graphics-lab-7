@@ -156,14 +156,15 @@ Mat4 Mat4::normalMatrix() const {
     if (det == 0.0 || !std::isfinite(det)) return r;
 
     const double invDet = 1.0 / det;
-    r.m[0][0] =  (a11 * a22 - a12 * a21) * invDet;
-    r.m[0][1] = -(a01 * a22 - a02 * a21) * invDet;
-    r.m[0][2] =  (a01 * a12 - a02 * a11) * invDet;
-    r.m[1][0] = -(a10 * a22 - a12 * a20) * invDet;
+    // Матрица кофакторов, делённая на определитель, равна (A^-1)^T.
+    r.m[0][0] = c00 * invDet;
+    r.m[0][1] = c01 * invDet;
+    r.m[0][2] = c02 * invDet;
+    r.m[1][0] = -(a01 * a22 - a02 * a21) * invDet;
     r.m[1][1] =  (a00 * a22 - a02 * a20) * invDet;
-    r.m[1][2] = -(a00 * a12 - a02 * a10) * invDet;
-    r.m[2][0] =  (a10 * a21 - a11 * a20) * invDet;
-    r.m[2][1] = -(a00 * a21 - a01 * a20) * invDet;
+    r.m[1][2] = -(a00 * a21 - a01 * a20) * invDet;
+    r.m[2][0] =  (a01 * a12 - a02 * a11) * invDet;
+    r.m[2][1] = -(a00 * a12 - a02 * a10) * invDet;
     r.m[2][2] =  (a00 * a11 - a01 * a10) * invDet;
     return r;
 }
